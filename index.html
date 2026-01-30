@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SimpleTube - Watch & Share Videos</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#FF0000">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { primary: '#FF0000', dark: '#0F0F0F', light: '#F9F9F9' } } }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+        * { font-family: 'Roboto', sans-serif; }
+        .video-card:hover .thumbnail { transform: scale(1.05); }
+        .thumbnail { transition: transform 0.3s ease; }
+        .chip-active { background-color: #0F0F0F; color: white; }
+        .dark .chip-active { background-color: #F1F1F1; color: #0F0F0F; }
+        .btn-active { background-color: #3B82F6 !important; color: white !important; }
+        .subscribed { background-color: #E5E7EB !important; color: #374151 !important; }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .shorts-card { aspect-ratio: 9/16; }
+        .animate-fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+<base target="_blank">
+</head>
+<body class="bg-light dark:bg-dark text-gray-900 dark:text-white transition-colors overflow-x-hidden">
+
+    <!-- Header -->
+    <header class="fixed top-0 w-full h-14 bg-white/95 dark:bg-dark/95 backdrop-blur-sm z-50 flex items-center justify-between px-4 border-b dark:border-gray-800">
+        <div class="flex items-center gap-4">
+            <button id="menuBtn" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+            </button>
+            <div class="flex items-center gap-1 cursor-pointer" onclick="showHome()">
+                <svg width="32" height="32" viewBox="0 0 100 100" class="rounded-lg shadow-md"><rect width="100" height="100" rx="20" fill="#FF0000"/><path d="M35 30 L35 70 L75 50 Z" fill="white"/></svg>
+                <span class="text-xl font-bold hidden sm:block tracking-tight">SimpleTube</span>
+            </div>
+        </div>
+
+        <div class="hidden md:flex items-center flex-1 max-w-2xl mx-4">
+            <input type="text" id="searchInput" placeholder="Search videos..." class="w-full h-10 pl-4 rounded-l-full border dark:border-gray-700 bg-gray-50 dark:bg-dark focus:bg-white focus:border-blue-500 outline-none dark:text-white transition-all">
+            <button onclick="performSearch()" class="h-10 w-16 bg-gray-100 dark:bg-gray-800 border border-l-0 rounded-r-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                <svg class="w-5 h-5 mx-auto" fill="currentColor" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2" id="authButtons">
+            <button onclick="toggleUploadModal()" class="hidden md:flex items-center gap-2 px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-sm font-medium transition-colors">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4zM14 13h-3v3H9v-3H6v-2h3V8h2v3h3v2z"/></svg>
+                <span>Create</span>
+            </button>
+            <button onclick="toggleAuthModal()" id="signInBtn" class="px-4 py-2 border border-blue-600 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-full text-sm font-medium transition-colors">
+                Sign In
+            </button>
+            <button onclick="toggleProfile()" id="userProfile" class="hidden w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 overflow-hidden hover:ring-2 hover:ring-blue-500 transition-all">
+                <img id="headerAvatarImg" src="" class="w-full h-full object-cover hidden">
+                <span id="headerAvatarText" class="text-white font-bold text-sm flex items-center justify-center h-full">U</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed left-0 top-14 w-16 md:w-64 h-[calc(100vh-56px)] bg-white dark:bg-dark z-40 overflow-y-auto transform -translate-x-full md:translate-x-0 transition-transform border-r dark:border-gray-800">
+        <div class="p-3 space-y-1">
+            <div class="flex items-center gap-5 p-2 rounded-lg bg-gray-100 dark:bg-gray-800 cursor-pointer transition-colors" onclick="showHome()">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                <span class="hidden md:block text-sm font-medium">Home</span>
+            </div>
+            <div class="flex items-center gap-5 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer transition-colors" onclick="showShorts()">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                <span class="hidden md:block text-sm font-medium">Shorts</span>
+            </div>
+            <div class="flex items-center gap-5 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer transition-colors" onclick="showSubscriptions()">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M20 8H4V6h16v2zm-2-6H6v2h12V2zm4 10v8c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2v-8c0-1.1.9-2 2-2h16c1.1 0 2 .9 2 2zm-6 4l-6-3.27v6.53L16 16z"/></svg>
+                <span class="hidden md:block text-sm font-medium">Subscriptions</span>
+            </div>
+            <div class="flex items-center gap-5 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer transition-colors" onclick="showChannel()">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                <span class="hidden md:block text-sm font-medium">Your Channel</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main id="mainContent" class="ml-0 md:ml-64 mt-14 transition-all min-h-[calc(100vh-56px)] bg-light dark:bg-dark">
+        
+        <!-- Home View -->
+        <div id="homeView">
+            <div class="sticky top-14 z-20 bg-light/95 dark:bg-dark/95 backdrop-blur-sm border-b dark:border-gray-800 py-3 px-4 overflow-x-auto">
+                <div class="flex gap-3 min-w-max" id="categoryChips">
+                    <button class="chip-active px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap" onclick="filterCategory('all', this)">All</button>
+                    <button class="px-4 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-sm whitespace-nowrap" onclick="filterCategory('gaming', this)">Gaming</button>
+                    <button class="px-4 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-sm whitespace-nowrap" onclick="filterCategory('music', this)">Music</button>
+                    <button class="px-4 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 text-sm whitespace-nowrap" onclick="filterCategory('tech', this)">Technology</button>
+                </div>
+            </div>
+            <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="videoGrid">
+                <div class="col-span-full flex justify-center py-20">
+                    <div class="w-8 h-8 border-4 border-gray-300 border-t-primary rounded-full animate-spin"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shorts View -->
+        <div id="shortsView" class="hidden max-w-6xl mx-auto p-4 animate-fade-in">
+            <h2 class="text-2xl font-bold mb-6 flex items-center gap-2">
+                <svg class="w-8 h-8 text-red-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                Shorts
+            </h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" id="shortsGrid"></div>
+        </div>
+
+        <!-- Subscriptions View -->
+        <div id="subscriptionsView" class="hidden p-4 animate-fade-in">
+            <h2 class="text-2xl font-bold mb-6">Subscriptions</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="subscriptionsGrid"></div>
+        </div>
+
+        <!-- Channel View -->
+        <div id="channelView" class="hidden animate-fade-in">
+            <div class="relative h-48 md:h-64 bg-gradient-to-r from-purple-500 to-pink-500 overflow-hidden">
+                <img id="channelBanner" src="" class="w-full h-full object-cover hidden">
+                <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/70"></div>
+                <div class="absolute bottom-4 left-4 right-4 flex items-end gap-4">
+                    <div class="relative">
+                        <div class="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-white dark:border-dark bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-4xl font-bold overflow-hidden shadow-lg">
+                            <img id="channelAvatarLarge" src="" class="w-full h-full object-cover hidden">
+                            <span id="channelAvatarTextLarge">U</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 mb-2 text-white drop-shadow-lg">
+                        <h1 id="channelDisplayName" class="text-2xl md:text-4xl font-bold">Channel Name</h1>
+                        <p id="channelHandle" class="text-white/90 text-sm mt-1">@username</p>
+                        <p id="channelStats" class="text-white/80 text-sm mt-1">0 subscribers • 0 videos</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4">
+                <div class="flex gap-4 border-b dark:border-gray-800 mb-4">
+                    <button class="px-4 py-2 border-b-2 border-black dark:border-white font-medium" onclick="showChannelTab('videos')">Videos</button>
+                    <button class="px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200" onclick="showChannelTab('shorts')">Shorts</button>
+                </div>
+                <div id="channelVideos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+            </div>
+        </div>
+
+        <!-- Watch View -->
+        <div id="watchView" class="hidden max-w-7xl mx-auto p-4 animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2">
+                    <div class="relative aspect-video bg-black rounded-xl overflow-hidden shadow-2xl">
+                        <video id="mainVideo" class="w-full h-full" controls controlsList="nodownload" poster="">
+                            <source id="videoSource" src="" type="video/mp4">
+                            Your browser doesn't support video.
+                        </video>
+                    </div>
+                    <div class="mt-4">
+                        <h1 id="videoTitle" class="text-xl font-bold mb-2 text-gray-900 dark:text-white">Loading...</h1>
+                        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b dark:border-gray-800">
+                            <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                                <span id="videoViews">0 views</span>
+                                <span>•</span>
+                                <span id="videoDate">Loading...</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="toggleLike()" id="likeBtn" class="flex items-center gap-2 px-4 py-2 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+                                    <span id="likeCount">0</span>
+                                </button>
+                                <button onclick="toggleDislike()" id="dislikeBtn" class="flex items-center gap-2 px-4 py-2 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+                                    <span id="dislikeCount">0</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-start gap-3 mt-4 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 overflow-hidden flex items-center justify-center text-white font-bold" id="channelAvatar">
+                                <img id="watchChannelAvatarImg" src="" class="w-full h-full object-cover hidden">
+                                <span id="watchChannelAvatarText">C</span>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between flex-wrap gap-2">
+                                    <div>
+                                        <h3 id="channelName" class="font-bold text-lg text-gray-900 dark:text-white">Channel</h3>
+                                        <p class="text-sm text-gray-600 dark:text-gray-400" id="subscriberCount">0 subscribers</p>
+                                    </div>
+                                    <button onclick="toggleSubscribe()" id="subscribeBtn" class="px-6 py-2 bg-black dark:bg-white text-white dark:text-black rounded-full font-medium hover:opacity-90 transition-opacity">
+                                        Subscribe
+                                    </button>
+                                </div>
+                                <p id="videoDescription" class="mt-3 text-sm text-gray-700 dark:text-gray-300 line-clamp-3 cursor-pointer hover:text-gray-900 dark:hover:text-gray-200 transition-colors" onclick="this.classList.toggle('line-clamp-3')">Loading...</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <h3 class="font-bold text-lg mb-4 text-gray-900 dark:text-white">Comments (<span id="commentCount">0</span>)</h3>
+                            <div class="flex gap-3 mb-6">
+                                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 overflow-hidden flex-shrink-0 flex items-center justify-center text-white text-sm font-bold" id="currentUserAvatar">
+                                    <img id="commentAvatarImg" src="" class="w-full h-full object-cover hidden">
+                                    <span id="commentAvatarText">U</span>
+                                </div>
+                                <div class="flex-1">
+                                    <input type="text" id="commentInput" placeholder="Add a comment..." class="w-full bg-transparent border-b border-gray-300 dark:border-gray-700 focus:border-blue-500 outline-none pb-2 transition-colors" onkeypress="if(event.key==='Enter') postComment()">
+                                    <div class="flex justify-end gap-2 mt-2">
+                                        <button onclick="document.getElementById('commentInput').value=''" class="px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">Cancel</button>
+                                        <button onclick="postComment()" class="px-4 py-2 bg-blue-600 text-white text-sm rounded-full hover:bg-blue-700 transition-colors">Comment</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="commentsList" class="space-y-4"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-1">
+                    <h3 class="font-bold mb-4 text-gray-900 dark:text-white">Related Videos</h3>
+                    <div id="relatedVideos" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Upload Modal -->
+    <div id="uploadModal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl p-6 max-w-lg w-full shadow-2xl transform scale-95 opacity-0 transition-all duration-300" id="uploadModalContent">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-gray-900 dark:text-white">Upload Video</h2>
+                <button onclick="toggleUploadModal()" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+            
+            <div id="uploadForm">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Video Type</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="selectVideoType('video')" id="typeVideo" class="py-2 px-4 rounded-lg border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 font-medium transition-colors">📹 Video</button>
+                        <button type="button" onclick="selectVideoType('short')" id="typeShort" class="py-2 px-4 rounded-lg border-2 border-gray-300 dark:border-gray-700 hover:border-gray-400 transition-colors">⚡ Short</button>
+                    </div>
+                    <input type="hidden" id="videoType" value="video">
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Title</label>
+                    <input type="text" id="uploadTitle" class="w-full px-4 py-2 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Enter video title">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Description</label>
+                    <textarea id="uploadDescription" rows="3" class="w-full px-4 py-2 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Describe your video"></textarea>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Category</label>
+                    <select id="uploadCategory" class="w-full px-4 py-2 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="entertainment">Entertainment</option>
+                        <option value="gaming">Gaming</option>
+                        <option value="music">Music</option>
+                        <option value="tech">Technology</option>
+                    </select>
+                </div>
+                
+                <div class="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 text-center hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors" onclick="document.getElementById('videoFile').click()">
+                    <input type="file" id="videoFile" accept="video/*" class="hidden" onchange="handleFileSelect(this)">
+                    <div class="w-16 h-16 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+                        <svg class="w-8 h-8 text-gray-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-400" id="fileLabel">Click to select video file</p>
+                </div>
+
+                <div id="uploadProgress" class="hidden mt-4">
+                    <div class="flex justify-between text-sm mb-1 text-gray-600 dark:text-gray-400">
+                        <span>Uploading...</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                        <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <button onclick="uploadVideo()" id="uploadBtn" disabled class="mt-6 w-full py-3 bg-blue-600 text-white rounded-full font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    Upload
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="authModal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl p-8 max-w-md w-full shadow-2xl transform scale-95 opacity-0 transition-all duration-300" id="authModalContent">
+            <div class="text-center mb-6">
+                <svg width="64" height="64" viewBox="0 0 100 100" class="mx-auto mb-4 rounded-2xl shadow-lg"><rect width="100" height="100" rx="20" fill="#FF0000"/><path d="M35 30 L35 70 L75 50 Z" fill="white"/></svg>
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Sign in to SimpleTube</h2>
+            </div>
+            <div class="space-y-4">
+                <input type="email" id="authEmail" placeholder="Email" class="w-full px-4 py-3 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                <input type="password" id="authPassword" placeholder="Password" class="w-full px-4 py-3 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 outline-none transition-all">
+                <p id="authError" class="text-red-500 text-sm hidden"></p>
+                <button onclick="signIn()" class="w-full py-3 bg-blue-600 text-white rounded-full font-medium hover:bg-blue-700 transition-colors">Sign In</button>
+                <button onclick="signUp()" class="w-full py-3 border border-gray-300 dark:border-gray-700 rounded-full font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">Create Account</button>
+                <button onclick="toggleAuthModal()" class="w-full py-3 text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Dropdown -->
+    <div id="profileDropdown" class="fixed right-4 top-14 w-64 bg-white dark:bg-gray-900 rounded-xl shadow-2xl z-50 hidden border dark:border-gray-800 animate-fade-in">
+        <div class="p-4 border-b dark:border-gray-800">
+            <div class="flex gap-3 items-center">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 overflow-hidden flex items-center justify-center text-white font-bold">
+                    <img id="dropdownAvatarImg" src="" class="w-full h-full object-cover hidden">
+                    <span id="dropdownAvatarText">U</span>
+                </div>
+                <div class="overflow-hidden">
+                    <p class="font-medium text-gray-900 dark:text-white truncate" id="dropdownName">User</p>
+                    <p class="text-sm text-gray-500 truncate" id="dropdownEmail">user@example.com</p>
+                </div>
+            </div>
+        </div>
+        <div class="py-2">
+            <button onclick="showChannel(); toggleProfile();" class="w-full px-4 py-3 flex items-center gap-3 hover:bg-gray-100 dark:hover:bg-gray-800 text-left transition-colors text-gray-700 dark:text-gray-300">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                <span>Your Channel</span>
+            </button>
+            <button onclick="signOut()" class="w-full px-4 py-3 flex items-center gap-3 hover:bg-gray-100 dark:hover:bg-gray-800 text-left transition-colors text-red-600">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+                <span>Sign out</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWD-PCMDFD-iCo61TjvcH8SU5A5HtovOo",
+            authDomain: "simpletube-d04dd.firebaseapp.com",
+            databaseURL: "https://simpletube-d04dd-default-rtdb.firebaseio.com",
+            projectId: "simpletube-d04dd",
+            storageBucket: "simpletube-d04dd.appspot.com",
+            messagingSenderId: "542864931589",
+            appId: "1:542864931589:web:613d596296c3a2bf03956c"
+        };
+
+        // Initialize Firebase
+        const app = firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const auth = firebase.auth();
+        const storage = firebase.storage();
+
+        // Cloudinary Config - FIXED: Removed spaces in URLs
+        const CLOUDINARY_CLOUD_NAME = 'dbiinkmjc';
+        const CLOUDINARY_UPLOAD_PRESET = 'simpletube_unsigned';
+
+        // Global State
+        let currentUser = null;
+        let currentVideoId = null;
+        let selectedFile = null;
+        let videosCache = [];
+        let userProfile = {};
+        let userInteractions = {};
+
+        // Auth State Listener
+        auth.onAuthStateChanged(async (user) => {
+            currentUser = user;
+            if (user) {
+                try {
+                    await loadUserProfile(user.uid);
+                    console.log("User signed in:", user.email);
+                } catch (err) {
+                    console.error("Error loading profile:", err);
+                }
+            } else {
+                userProfile = {};
+                console.log("User signed out");
+            }
+            updateAuthUI();
+            loadVideos();
+        });
+
+        async function loadUserProfile(uid) {
+            const snapshot = await database.ref('users/' + uid).once('value');
+            userProfile = snapshot.val() || {};
+        }
+
+        function updateAuthUI() {
+            const signInBtn = document.getElementById('signInBtn');
+            const userProfileBtn = document.getElementById('userProfile');
+            
+            if (currentUser) {
+                signInBtn.classList.add('hidden');
+                userProfileBtn.classList.remove('hidden');
+                
+                const displayName = userProfile.displayName || currentUser.email.split('@')[0];
+                const initial = displayName.charAt(0).toUpperCase();
+                
+                updateAvatar('headerAvatarImg', 'headerAvatarText', userProfile.avatarUrl, initial);
+                updateAvatar('commentAvatarImg', 'commentAvatarText', userProfile.avatarUrl, initial);
+                updateAvatar('dropdownAvatarImg', 'dropdownAvatarText', userProfile.avatarUrl, initial);
+                
+                document.getElementById('dropdownName').textContent = displayName;
+                document.getElementById('dropdownEmail').textContent = currentUser.email;
+            } else {
+                signInBtn.classList.remove('hidden');
+                userProfileBtn.classList.add('hidden');
+            }
+        }
+
+        function updateAvatar(imgId, textId, url, initial) {
+            const img = document.getElementById(imgId);
+            const text = document.getElementById(textId);
+            if (url) {
+                img.src = url;
+                img.classList.remove('hidden');
+                if (text) text.classList.add('hidden');
+            } else {
+                img.classList.add('hidden');
+                if (text) {
+                    text.classList.remove('hidden');
+                    text.textContent = initial;
+                }
+            }
+        }
+
+        // View Navigation
+        function hideAllViews() {
+            const views = ['homeView', 'shortsView', 'subscriptionsView', 'channelView', 'watchView'];
+            views.forEach(id => document.getElementById(id).classList.add('hidden'));
+            
+            // Stop video when leaving watch view
+            const mainVideo = document.getElementById('mainVideo');
+            if (mainVideo) {
+                mainVideo.pause();
+                mainVideo.removeAttribute('src');
+                mainVideo.load();
+            }
+        }
+
+        function showHome() {
+            hideAllViews();
+            document.getElementById('homeView').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        function showShorts() {
+            hideAllViews();
+            document.getElementById('shortsView').classList.remove('hidden');
+            renderShorts();
+            window.scrollTo(0, 0);
+        }
+
+        function showSubscriptions() {
+            if (!currentUser) {
+                showAuthError("Please sign in to view subscriptions");
+                return;
+            }
+            hideAllViews();
+            document.getElementById('subscriptionsView').classList.remove('hidden');
+            renderSubscriptions();
+            window.scrollTo(0, 0);
+        }
+
+        function showChannel() {
+            if (!currentUser) {
+                showAuthError("Please sign in to view your channel");
+                return;
+            }
+            hideAllViews();
+            document.getElementById('channelView').classList.remove('hidden');
+            
+            const displayName = userProfile.displayName || currentUser.email.split('@')[0];
+            document.getElementById('channelDisplayName').textContent = displayName;
+            document.getElementById('channelHandle').textContent = '@' + currentUser.email.split('@')[0];
+            document.getElementById('channelAvatarTextLarge').textContent = displayName.charAt(0).toUpperCase();
+            
+            if (userProfile.avatarUrl) {
+                document.getElementById('channelAvatarLarge').src = userProfile.avatarUrl;
+                document.getElementById('channelAvatarLarge').classList.remove('hidden');
+                document.getElementById('channelAvatarTextLarge').classList.add('hidden');
+            } else {
+                document.getElementById('channelAvatarLarge').classList.add('hidden');
+                document.getElementById('channelAvatarTextLarge').classList.remove('hidden');
+            }
+            
+            if (userProfile.bannerUrl) {
+                document.getElementById('channelBanner').src = userProfile.bannerUrl;
+                document.getElementById('channelBanner').classList.remove('hidden');
+            } else {
+                document.getElementById('channelBanner').classList.add('hidden');
+            }
+            
+            renderChannelVideos();
+            window.scrollTo(0, 0);
+        }
+
+        // Video Loading & Rendering
+        function loadVideos() {
+            database.ref('videos').on('value', (snapshot) => {
+                videosCache = [];
+                snapshot.forEach((child) => {
+                    videosCache.push({ id: child.key, ...child.val() });
+                });
+                videosCache.sort((a, b) => b.timestamp - a.timestamp);
+                
+                if (!document.getElementById('homeView').classList.contains('hidden')) {
+                    renderVideos(videosCache.filter(v => v.videoType !== 'short'));
+                }
+            });
+        }
+
+        function renderVideos(videos) {
+            const container = document.getElementById('videoGrid');
+            if (videos.length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center py-20 text-gray-500">No videos yet</div>';
+                return;
+            }
+            
+            container.innerHTML = videos.map(video => {
+                const channelInitial = (video.channel || 'U').charAt(0).toUpperCase();
+                return `
+                    <div class="video-card group cursor-pointer flex flex-col gap-3 animate-fade-in" onclick="watchVideo('${video.id}')">
+                        <div class="relative aspect-video rounded-xl overflow-hidden bg-gray-200 dark:bg-gray-800">
+                            <img src="${video.thumbnailUrl || 'https://via.placeholder.com/640x360'}" class="thumbnail w-full h-full object-cover" loading="lazy">
+                            <div class="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+                                ${formatDuration(video.duration)}
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                                ${channelInitial}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h3 class="font-semibold leading-tight line-clamp-2 mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${video.title}</h3>
+                                <div class="text-sm text-gray-600 dark:text-gray-400">
+                                    <span class="block hover:text-gray-900 dark:hover:text-gray-200 transition-colors">${video.channel || 'Unknown'}</span>
+                                    <span>${formatViews(video.views || 0)} views • ${timeAgo(video.timestamp)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderShorts() {
+            const shorts = videosCache.filter(v => v.videoType === 'short');
+            const container = document.getElementById('shortsGrid');
+            if (shorts.length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center py-20 text-gray-500">No shorts yet</div>';
+                return;
+            }
+            
+            container.innerHTML = shorts.map(video => `
+                <div class="shorts-card cursor-pointer group" onclick="watchVideo('${video.id}')">
+                    <div class="relative h-full rounded-xl overflow-hidden bg-gray-200 dark:bg-gray-800">
+                        <img src="${video.thumbnailUrl || 'https://via.placeholder.com/360x640'}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                        <div class="absolute bottom-3 left-3 right-3">
+                            <h3 class="font-semibold text-sm text-white drop-shadow line-clamp-2 mb-1">${video.title}</h3>
+                            <p class="text-xs text-white/80 drop-shadow">${formatViews(video.views || 0)} views</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function renderSubscriptions() {
+            if (!currentUser) return;
+            const snapshot = await database.ref('subscriptions/' + currentUser.uid).once('value');
+            const subs = snapshot.val() || {};
+            const subscribedChannels = Object.keys(subs).filter(k => subs[k]);
+            
+            const subVideos = videosCache.filter(v => subscribedChannels.includes(v.channel));
+            const container = document.getElementById('subscriptionsGrid');
+            
+            if (subVideos.length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center py-20 text-gray-500">No videos from subscribed channels</div>';
+                return;
+            }
+            renderVideos(subVideos); // Reuse renderVideos but target different container
+            document.getElementById('subscriptionsGrid').innerHTML = document.getElementById('videoGrid').innerHTML;
+        }
+
+        function renderChannelVideos() {
+            if (!currentUser) return;
+            const myVideos = videosCache.filter(v => v.userId === currentUser.uid);
+            document.getElementById('channelStats').textContent = `0 subscribers • ${myVideos.length} videos`;
+            document.getElementById('channelVideos').innerHTML = myVideos.map(video => createVideoCard(video)).join('');
+        }
+
+        function createVideoCard(video) {
+            const channelInitial = (video.channel || 'U').charAt(0).toUpperCase();
+            return `
+                <div class="video-card group cursor-pointer flex flex-col gap-3" onclick="watchVideo('${video.id}')">
+                    <div class="relative aspect-video rounded-xl overflow-hidden bg-gray-200 dark:bg-gray-800">
+                        <img src="${video.thumbnailUrl || 'https://via.placeholder.com/640x360'}" class="thumbnail w-full h-full object-cover" loading="lazy">
+                        <div class="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">${formatDuration(video.duration)}</div>
+                    </div>
+                    <div class="flex gap-3">
+                        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">${channelInitial}</div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-semibold leading-tight line-clamp-2 mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${video.title}</h3>
+                            <div class="text-sm text-gray-600 dark:text-gray-400">
+                                <span class="block">${video.channel || 'Unknown'}</span>
+                                <span>${formatViews(video.views || 0)} views • ${timeAgo(video.timestamp)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Watch Video Function - FIXED
+        async function watchVideo(videoId) {
+            if (!videoId) return;
+            
+            try {
+                currentVideoId = videoId;
+                const snapshot = await database.ref('videos/' + videoId).once('value');
+                const video = snapshot.val();
+                
+                if (!video) {
+                    alert('Video not found');
+                    return;
+                }
+
+                // Increment views
+                database.ref('videos/' + videoId + '/views').transaction(v => (v || 0) + 1);
+
+                // Load user interactions
+                if (currentUser) {
+                    const intSnapshot = await database.ref('userInteractions/' + currentUser.uid + '/' + videoId).once('value');
+                    userInteractions = intSnapshot.val() || {};
+                } else {
+                    userInteractions = {};
+                }
+
+                hideAllViews();
+                const watchView = document.getElementById('watchView');
+                watchView.classList.remove('hidden');
+                
+                // FIXED: Properly set video source
+                const mainVideo = document.getElementById('mainVideo');
+                const videoSource = document.getElementById('videoSource');
+                
+                if (videoSource) {
+                    videoSource.src = video.videoUrl;
+                    mainVideo.load();
+                } else {
+                    mainVideo.src = video.videoUrl;
+                }
+                
+                // Set video info
+                document.getElementById('videoTitle').textContent = video.title;
+                document.getElementById('videoDescription').textContent = video.description || 'No description available.';
+                document.getElementById('channelName').textContent = video.channel || 'Unknown';
+                document.getElementById('videoViews').textContent = formatViews((video.views || 0) + 1) + ' views';
+                document.getElementById('videoDate').textContent = timeAgo(video.timestamp);
+                document.getElementById('likeCount').textContent = video.likes || 0;
+                document.getElementById('dislikeCount').textContent = video.dislikes || 0;
+                document.getElementById('subscriberCount').textContent = formatViews(video.subscribers || 0) + ' subscribers';
+                document.getElementById('watchChannelAvatarText').textContent = (video.channel || 'U').charAt(0).toUpperCase();
+                
+                updateWatchButtons();
+                loadComments(videoId);
+                loadRelatedVideos(videoId);
+                window.scrollTo(0, 0);
+                
+            } catch (err) {
+                console.error("Error loading video:", err);
+                alert("Error loading video. Please try again.");
+            }
+        }
+
+        function updateWatchButtons() {
+            const likeBtn = document.getElementById('likeBtn');
+            const dislikeBtn = document.getElementById('dislikeBtn');
+            const subBtn = document.getElementById('subscribeBtn');
+            
+            if (userInteractions.liked) {
+                likeBtn.classList.add('bg-blue-100', 'dark:bg-blue-900', 'text-blue-600');
+            } else {
+                likeBtn.classList.remove('bg-blue-100', 'dark:bg-blue-900', 'text-blue-600');
+            }
+            
+            if (userInteractions.disliked) {
+                dislikeBtn.classList.add('bg-red-100', 'dark:bg-red-900', 'text-red-600');
+            } else {
+                dislikeBtn.classList.remove('bg-red-100', 'dark:bg-red-900', 'text-red-600');
+            }
+            
+            if (userInteractions.subscribed) {
+                subBtn.textContent = 'Subscribed';
+                subBtn.classList.add('bg-gray-200', 'dark:bg-gray-700');
+                subBtn.classList.remove('bg-black', 'dark:bg-white', 'text-white', 'dark:text-black');
+            } else {
+                subBtn.textContent = 'Subscribe';
+                subBtn.classList.remove('bg-gray-200', 'dark:bg-gray-700');
+                subBtn.classList.add('bg-black', 'dark:bg-white', 'text-white', 'dark:text-black');
+            }
+        }
+
+        async function toggleLike() {
+            if (!currentUser) return showAuthError("Please sign in to like videos");
+            if (!currentVideoId) return;
+            
+            if (userInteractions.liked) {
+                // Unlike
+                await database.ref().update({
+                    [`videos/${currentVideoId}/likes`]: firebase.database.ServerValue.increment(-1),
+                    [`userInteractions/${currentUser.uid}/${currentVideoId}/liked`]: false
+                });
+                userInteractions.liked = false;
+                const currentLikes = parseInt(document.getElementById('likeCount').textContent) - 1;
+                document.getElementById('likeCount').textContent = currentLikes;
+            } else {
+                // Like
+                if (userInteractions.disliked) await toggleDislike(); // Remove dislike first
+                
+                await database.ref().update({
+                    [`videos/${currentVideoId}/likes`]: firebase.database.ServerValue.increment(1),
+                    [`userInteractions/${currentUser.uid}/${currentVideoId}/liked`]: true
+                });
+                userInteractions.liked = true;
+                const currentLikes = parseInt(document.getElementById('likeCount').textContent) + 1;
+                document.getElementById('likeCount').textContent = currentLikes;
+            }
+            updateWatchButtons();
+        }
+
+        async function toggleDislike() {
+            if (!currentUser) return showAuthError("Please sign in to dislike videos");
+            if (!currentVideoId) return;
+            
+            if (userInteractions.disliked) {
+                // Remove dislike
+                await database.ref().update({
+                    [`videos/${currentVideoId}/dislikes`]: firebase.database.ServerValue.increment(-1),
+                    [`userInteractions/${currentUser.uid}/${currentVideoId}/disliked`]: false
+                });
+                userInteractions.disliked = false;
+                const currentDislikes = parseInt(document.getElementById('dislikeCount').textContent) - 1;
+                document.getElementById('dislikeCount').textContent = currentDislikes;
+            } else {
+                // Dislike
+                if (userInteractions.liked) await toggleLike(); // Remove like first
+                
+                await database.ref().update({
+                    [`videos/${currentVideoId}/dislikes`]: firebase.database.ServerValue.increment(1),
+                    [`userInteractions/${currentUser.uid}/${currentVideoId}/disliked`]: true
+                });
+                userInteractions.disliked = true;
+                const currentDislikes = parseInt(document.getElementById('dislikeCount').textContent) + 1;
+                document.getElementById('dislikeCount').textContent = currentDislikes;
+            }
+            updateWatchButtons();
+        }
+
+        async function toggleSubscribe() {
+            if (!currentUser) return showAuthError("Please sign in to subscribe");
+            if (!currentVideoId) return;
+            
+            try {
+                const videoSnapshot = await database.ref('videos/' + currentVideoId).once('value');
+                const video = videoSnapshot.val();
+                if (!video) return;
+                
+                const channel = video.channel;
+                
+                if (userInteractions.subscribed) {
+                    await database.ref().update({
+                        [`videos/${currentVideoId}/subscribers`]: firebase.database.ServerValue.increment(-1),
+                        [`userInteractions/${currentUser.uid}/${currentVideoId}/subscribed`]: false,
+                        [`subscriptions/${currentUser.uid}/${channel}`]: false
+                    });
+                    userInteractions.subscribed = false;
+                    const currentSubs = parseInt(document.getElementById('subscriberCount').textContent.replace(/[^0-9]/g, '')) - 1;
+                    document.getElementById('subscriberCount').textContent = formatViews(currentSubs) + ' subscribers';
+                } else {
+                    await database.ref().update({
+                        [`videos/${currentVideoId}/subscribers`]: firebase.database.ServerValue.increment(1),
+                        [`userInteractions/${currentUser.uid}/${currentVideoId}/subscribed`]: true,
+                        [`subscriptions/${currentUser.uid}/${channel}`]: true
+                    });
+                    userInteractions.subscribed = true;
+                    const currentSubs = parseInt(document.getElementById('subscriberCount').textContent.replace(/[^0-9]/g, '')) + 1;
+                    document.getElementById('subscriberCount').textContent = formatViews(currentSubs) + ' subscribers';
+                }
+                updateWatchButtons();
+            } catch (err) {
+                console.error("Subscription error:", err);
+                alert("Error updating subscription");
+            }
+        }
+
+        function loadRelatedVideos(currentId) {
+            const related = videosCache.filter(v => v.id !== currentId).slice(0, 8);
+            document.getElementById('relatedVideos').innerHTML = related.map(video => `
+                <div class="flex gap-2 cursor-pointer group" onclick="watchVideo('${video.id}')">
+                    <div class="relative w-40 aspect-video rounded-lg overflow-hidden bg-gray-200 dark:bg-gray-800 flex-shrink-0">
+                        <img src="${video.thumbnailUrl || 'https://via.placeholder.com/160x90'}" class="w-full h-full object-cover">
+                        <div class="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1 rounded">${formatDuration(video.duration)}</div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-semibold text-sm line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">${video.title}</h4>
+                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">${video.channel || 'Unknown'}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-500">${formatViews(video.views || 0)} views</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadComments(videoId) {
+            database.ref('comments/' + videoId).on('value', (snapshot) => {
+                const comments = [];
+                snapshot.forEach(child => comments.push({ id: child.key, ...child.val() }));
+                comments.sort((a, b) => b.timestamp - a.timestamp);
+                
+                document.getElementById('commentCount').textContent = comments.length;
+                const container = document.getElementById('commentsList');
+                
+                if (comments.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 text-center py-4 text-sm">No comments yet. Be the first to comment!</p>';
+                } else {
+                    container.innerHTML = comments.map(c => {
+                        const initial = (c.user || 'U').charAt(0).toUpperCase();
+                        return `
+                            <div class="flex gap-3 animate-fade-in">
+                                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-green-400 to-blue-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                                    ${initial}
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="font-semibold text-sm text-gray-900 dark:text-white">${c.user || 'Anonymous'}</span>
+                                        <span class="text-xs text-gray-500">${timeAgo(c.timestamp)}</span>
+                                    </div>
+                                    <p class="text-sm text-gray-700 dark:text-gray-300">${c.text}</p>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            });
+        }
+
+        function postComment() {
+            if (!currentUser) return showAuthError("Please sign in to comment");
+            const text = document.getElementById('commentInput').value.trim();
+            if (!text || !currentVideoId) return;
+            
+            database.ref('comments/' + currentVideoId).push({
+                user: userProfile.displayName || currentUser.email.split('@')[0],
+                text: text,
+                timestamp: Date.now()
+            });
+            document.getElementById('commentInput').value = '';
+        }
+
+        // Upload Functions - FIXED URLS
+        function selectVideoType(type) {
+            document.getElementById('videoType').value = type;
+            document.getElementById('typeVideo').className = type === 'video' 
+                ? 'py-2 px-4 rounded-lg border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 font-medium' 
+                : 'py-2 px-4 rounded-lg border-2 border-gray-300 dark:border-gray-700 hover:border-gray-400';
+            document.getElementById('typeShort').className = type === 'short' 
+                ? 'py-2 px-4 rounded-lg border-2 border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 font-medium' 
+                : 'py-2 px-4 rounded-lg border-2 border-gray-300 dark:border-gray-700 hover:border-gray-400';
+        }
+
+        function toggleUploadModal() {
+            if (!currentUser) {
+                showAuthError("Please sign in to upload");
+                return;
+            }
+            
+            const modal = document.getElementById('uploadModal');
+            const content = document.getElementById('uploadModalContent');
+            
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => {
+                    content.classList.remove('scale-95', 'opacity-0');
+                    content.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            } else {
+                content.classList.remove('scale-100', 'opacity-100');
+                content.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }, 300);
+            }
+        }
+
+        function handleFileSelect(input) {
+            if (input.files[0]) {
+                selectedFile = input.files[0];
+                if (selectedFile.size > 100 * 1024 * 1024) {
+                    alert('File size must be less than 100MB');
+                    selectedFile = null;
+                    return;
+                }
+                document.getElementById('fileLabel').textContent = selectedFile.name;
+                document.getElementById('uploadBtn').disabled = false;
+            }
+        }
+
+        async function uploadVideo() {
+            if (!selectedFile || !currentUser) return;
+            
+            const title = document.getElementById('uploadTitle').value.trim();
+            const type = document.getElementById('videoType').value;
+            
+            if (!title) return alert('Please enter a title');
+
+            const progressBar = document.getElementById('progressBar');
+            const progressPercent = document.getElementById('progressPercent');
+            document.getElementById('uploadProgress').classList.remove('hidden');
+            document.getElementById('uploadBtn').disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+                formData.append('resource_type', 'video');
+                formData.append('chunk_size', 6000000); // 6MB chunks for large files
+
+                // FIXED: Removed space in URL
+                const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/video/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error('Upload failed');
+                
+                const data = await response.json();
+                
+                // Update progress
+                progressBar.style.width = '100%';
+                progressPercent.textContent = '100%';
+
+                // FIXED: Construct proper thumbnail URL
+                const videoData = {
+                    title: title,
+                    description: document.getElementById('uploadDescription').value,
+                    category: document.getElementById('uploadCategory').value,
+                    videoType: type,
+                    videoUrl: data.secure_url,
+                    thumbnailUrl: `https://res.cloudinary.com/${CLOUDINARY_CLOUD_NAME}/video/upload/${data.public_id}.jpg`,
+                    channel: userProfile.displayName || currentUser.email.split('@')[0],
+                    userId: currentUser.uid,
+                    timestamp: Date.now(),
+                    views: 0,
+                    likes: 0,
+                    dislikes: 0,
+                    subscribers: 0,
+                    duration: Math.floor(data.duration) || 0
+                };
+
+                await database.ref('videos').push(videoData);
+                
+                setTimeout(() => {
+                    toggleUploadModal();
+                    resetUploadForm();
+                    alert('Upload successful!');
+                }, 500);
+
+            } catch (err) {
+                console.error("Upload error:", err);
+                alert('Upload failed: ' + err.message);
+                document.getElementById('uploadBtn').disabled = false;
+            }
+        }
+
+        function resetUploadForm() {
+            document.getElementById('uploadTitle').value = '';
+            document.getElementById('uploadDescription').value = '';
+            document.getElementById('uploadProgress').classList.add('hidden');
+            document.getElementById('progressBar').style.width = '0%';
+            document.getElementById('uploadBtn').disabled = true;
+            document.getElementById('fileLabel').textContent = 'Click to select video file';
+            selectedFile = null;
+            selectVideoType('video');
+        }
+
+        // Auth UI Functions
+        function toggleAuthModal() {
+            const modal = document.getElementById('authModal');
+            const content = document.getElementById('authModalContent');
+            
+            if (modal.classList.contains('hidden')) {
+                document.getElementById('authEmail').value = '';
+                document.getElementById('authPassword').value = '';
+                document.getElementById('authError').classList.add('hidden');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => {
+                    content.classList.remove('scale-95', 'opacity-0');
+                    content.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            } else {
+                content.classList.remove('scale-100', 'opacity-100');
+                content.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }, 300);
+            }
+        }
+
+        function showAuthError(message) {
+            const errorEl = document.getElementById('authError');
+            errorEl.textContent = message;
+            errorEl.classList.remove('hidden');
+            toggleAuthModal();
+        }
+
+        function toggleProfile() {
+            const dropdown = document.getElementById('profileDropdown');
+            dropdown.classList.toggle('hidden');
+        }
+
+        async function signIn() {
+            const email = document.getElementById('authEmail').value;
+            const password = document.getElementById('authPassword').value;
+            
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                toggleAuthModal();
+            } catch (err) {
+                document.getElementById('authError').textContent = err.message;
+                document.getElementById('authError').classList.remove('hidden');
+            }
+        }
+
+        async function signUp() {
+            const email = document.getElementById('authEmail').value;
+            const password = document.getElementById('authPassword').value;
+            
+            try {
+                await auth.createUserWithEmailAndPassword(email, password);
+                toggleAuthModal();
+            } catch (err) {
+                document.getElementById('authError').textContent = err.message;
+                document.getElementById('authError').classList.remove('hidden');
+            }
+        }
+
+        function signOut() {
+            auth.signOut();
+            toggleProfile();
+            showHome();
+        }
+
+        // Utilities
+        function formatViews(num) {
+            if (num >= 1000000) return (num/1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num/1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+
+        function formatDuration(seconds) {
+            if (!seconds) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            if (mins >= 60) {
+                const hours = Math.floor(mins / 60);
+                const remainingMins = mins % 60;
+                return `${hours}:${remainingMins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function timeAgo(timestamp) {
+            if (!timestamp) return 'Just now';
+            const seconds = Math.floor((Date.now() - timestamp) / 1000);
+            if (seconds < 60) return 'Just now';
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return minutes + ' min ago';
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return hours + ' hours ago';
+            const days = Math.floor(hours / 24);
+            if (days < 7) return days + ' days ago';
+            return new Date(timestamp).toLocaleDateString();
+        }
+
+        function filterCategory(category, btn) {
+            document.querySelectorAll('#categoryChips button').forEach(b => {
+                b.classList.remove('chip-active');
+                b.classList.add('bg-gray-100', 'dark:bg-gray-800');
+            });
+            btn.classList.remove('bg-gray-100', 'dark:bg-gray-800');
+            btn.classList.add('chip-active');
+
+            if (category === 'all') renderVideos(videosCache.filter(v => v.videoType !== 'short'));
+            else renderVideos(videosCache.filter(v => v.category === category && v.videoType !== 'short'));
+        }
+
+        function performSearch() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            if (!query) return;
+            
+            const filtered = videosCache.filter(v => 
+                v.title.toLowerCase().includes(query) || 
+                (v.channel && v.channel.toLowerCase().includes(query))
+            );
+            renderVideos(filtered);
+        }
+
+        // Event Listeners
+        document.getElementById('menuBtn').addEventListener('click', () => {
+            const sidebar = document.getElementById('sidebar');
+            if (window.innerWidth >= 768) {
+                sidebar.classList.toggle('-translate-x-full');
+                document.getElementById('mainContent').classList.toggle('md:ml-64');
+                document.getElementById('mainContent').classList.toggle('md:ml-0');
+            } else {
+                sidebar.classList.toggle('-translate-x-full');
+            }
+        });
+
+        document.getElementById('searchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            const profile = document.getElementById('userProfile');
+            const dropdown = document.getElementById('profileDropdown');
+            if (!profile.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // Dark mode detection
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+    </script>
+</body>
+</html>
